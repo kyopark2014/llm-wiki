@@ -734,7 +734,7 @@ def get_max_output_tokens(model_id: str = "") -> int:
         return 128000
     if "claude-opus-5" in mid or "claude-5-opus" in mid:
         return 128000
-    if "claude-opus-4-6" in mid:
+    if "claude-opus-4-6" in mid or "claude-opus-4-7" in mid:
         return 128000
     if "claude-opus-4-5" in mid:
         return 64000
@@ -2167,13 +2167,12 @@ async def create_agent(
 
     app = langgraph_agent.buildChatAgentWithHistory(tools)
     agent_config = {
-        "recursion_limit": 100,
+        "recursion_limit": 500,
         "configurable": {
             "thread_id": thread_id,
             "tools": tools,
             "system_prompt": system_prompt,
         },
-        "max_turns": langgraph_agent.MAX_CONTEXT_TURNS,
     }
     
     return app, agent_config
@@ -2329,12 +2328,27 @@ async def _run_langgraph_agent_impl(
             stop_reason = reason
             logger.info(f"[stop_reason] {stop_reason}")
 
-    async for stream in app.astream(inputs, agent_config, stream_mode="messages"):
+    # "custom" carries bash keepalive pings while a long shell command is quiet.
+    async for stream in app.astream(
+        inputs, agent_config, stream_mode=["messages", "custom"]
+    ):
         if session_id and run_cancel.is_cancelled(session_id):
             cancelled = True
             logger.info(f"Cancel detected for session {session_id}; stopping astream")
             break
 
+        if (
+            isinstance(stream, tuple)
+            and len(stream) == 2
+            and stream[0] in ("messages", "custom")
+        ):
+            mode, custom_payload = stream
+            if mode == "custom":
+                if isinstance(custom_payload, dict) and custom_payload.get("ping"):
+                    if notification_queue is not None and hasattr(notification_queue, "ping"):
+                        notification_queue.ping()
+                continue
+            stream = custom_payload
         chunk = stream[0] if isinstance(stream, (list, tuple)) and stream else stream
 
         if isinstance(chunk, AIMessageChunk):
