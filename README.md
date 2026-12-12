@@ -1,4 +1,4 @@
-# Agent Wiki
+# LLM Wiki
 
 [English](./README_en.md)
 
