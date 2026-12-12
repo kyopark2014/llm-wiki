@@ -18,12 +18,12 @@ import urllib.request
 import urllib.error
 
 # Configuration
-project_name = "agent-wiki" # at least 3 characters
+project_name = "llm-wiki" # at least 3 characters
 region = "us-west-2"
 AGENTCORE_GATEWAY_REGION = "us-west-2"
 AGENTCORE_WEBSEARCH_GATEWAY_NAME = "managed-agent"
 AGENTCORE_WEBSEARCH_TARGET_NAME = "websearch"
-git_name = "agent-wiki"
+git_name = "llm-wiki"
 
 sts_client = boto3.client("sts", region_name=region)
 account_id = sts_client.get_caller_identity()["Account"]
@@ -3657,8 +3657,8 @@ chown -R ssm-user:ssm-user /home/ssm-user/{git_name}
 
 # Build and run docker with volume mount for config.json
 cd /home/ssm-user/{git_name}
-docker build -f Dockerfile -t agent-wiki-app .
-docker run -d --restart=always -p 8501:8501 -v $(pwd)/application/config.json:/app/application/config.json --name app agent-wiki-app
+docker build -f Dockerfile -t {git_name}-app .
+docker run -d --restart=always -p 8501:8501 -v $(pwd)/application/config.json:/app/application/config.json --name app {git_name}-app
 
 # Make update.sh executable for manual execution via SSM
 chmod a+rx update.sh

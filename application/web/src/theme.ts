@@ -1,6 +1,6 @@
 export type Theme = "light" | "dark";
 
-export const THEME_STORAGE_KEY = "agent-wiki-theme";
+export const THEME_STORAGE_KEY = "llm-wiki-theme";
 
 export function getStoredTheme(): Theme {
   try {

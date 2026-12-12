@@ -117,7 +117,7 @@ def configure_user_session_dirs(user_id: str) -> dict[str, Path]:
 
 
 def load_app_config() -> dict[str, Any]:
-    """Load agent-wiki application/config.json only (no other repos)."""
+    """Load llm-wiki application/config.json only (no other repos)."""
     path = Path(os.getenv("APP_CONFIG_PATH", str(DEFAULT_APP_CONFIG))).expanduser()
     if not path.is_absolute():
         path = (AGENT_WIKI / path).resolve()

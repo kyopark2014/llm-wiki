@@ -1,4 +1,4 @@
-"""Agent Wiki application package (Web UI + co-located LangGraph agent)."""
+"""LLM Wiki application package (Web UI + co-located LangGraph agent)."""
 
 import os
 import sys

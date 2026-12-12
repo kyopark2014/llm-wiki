@@ -64,7 +64,7 @@ def project_name() -> str:
     name = cfg.get("projectName")
     if isinstance(name, str) and name.strip():
         return name.strip()
-    return "agent-wiki"
+    return "llm-wiki"
 
 
 def s3_bucket_and_region() -> tuple[Optional[str], str]:

@@ -12,7 +12,7 @@ import argparse
 import sys
 
 # Configuration
-project_name = "agent-wiki"
+project_name = "llm-wiki"
 region = "us-west-2"
 AGENTCORE_GATEWAY_REGION = "us-west-2"
 AGENTCORE_WEBSEARCH_GATEWAY_NAME = "managed-agent"

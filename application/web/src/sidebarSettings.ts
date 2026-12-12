@@ -1,4 +1,4 @@
-const SIDEBAR_W_KEY = "agent-wiki:sidebar-w";
+const SIDEBAR_W_KEY = "llm-wiki:sidebar-w";
 
 export const SIDEBAR_W_DEFAULT = 260;
 export const SIDEBAR_W_MIN = 200;

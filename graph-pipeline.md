@@ -1,6 +1,6 @@
-# agent-wiki 그래프 파이프라인
+# llm-wiki 그래프 파이프라인
 
-`agent-wiki/graph`에는 지식 그래프를 만드는 파이프라인이 **두 갈래** 있다. 관계는 클러스터링이 만들지 않는다. LLM(또는 코드 AST)이 JSON으로 명시한 엣지 위에서 Leiden/Louvain이 **커뮤니티(그룹)만** 나눈다.
+`llm-wiki/graph`에는 지식 그래프를 만드는 파이프라인이 **두 갈래** 있다. 관계는 클러스터링이 만들지 않는다. LLM(또는 코드 AST)이 JSON으로 명시한 엣지 위에서 Leiden/Louvain이 **커뮤니티(그룹)만** 나눈다.
 
 | | **Wiki Sync** (`sync_wiki.py`) | **채팅 KG** (`run_pipeline.py`) |
 |---|---|---|
@@ -45,7 +45,7 @@ flowchart TB
 증분이면 기존 `graph.json`과 합친 뒤 cluster한다. `--full`이거나 이전 산출물이 없으면 전체 detect/extract다.
 
 ```bash
-cd agent-wiki
+cd llm-wiki
 python graph/sync_wiki.py --user ksdyb
 python graph/sync_wiki.py --user ksdyb --full
 ```
@@ -187,7 +187,7 @@ flowchart TB
 한 번에:
 
 ```bash
-cd agent-wiki/graph
+cd llm-wiki/graph
 python run_pipeline.py --user ksdyb
 python run_pipeline.py --user ksdyb --full
 ```

@@ -2,7 +2,7 @@
 
 [English](./README_en.md)
 
-OpenAI 공동 창업자이자 Tesla 전 AI 리드인 **Andrej Karpathy**는 구조화된 Markdown을 이용해 로컬에서 LLM Wiki를 활용하여 데이터를 조회하는 방법을 제안하였습니다. RAG/벡터 DB 없이도 로컬 코퍼스를 **지식 그래프**로 조회·합성할 수 있는 흐름입니다. 여기에서는 **agent-wiki** 를 **웹 Agent + 자동 Knowledge Graph**로 구현합니다.
+OpenAI 공동 창업자이자 Tesla 전 AI 리드인 **Andrej Karpathy**는 구조화된 Markdown을 이용해 로컬에서 LLM Wiki를 활용하여 데이터를 조회하는 방법을 제안하였습니다. RAG/벡터 DB 없이도 로컬 코퍼스를 **지식 그래프**로 조회·합성할 수 있는 흐름입니다. 여기에서는 **llm-wiki** 를 **웹 Agent + 자동 Knowledge Graph**로 구현합니다.
 
 Web UI는 **FastAPI + React**이며, Agent는 **같은 프로세스**의 LangGraph로 실행합니다. 별도 AgentCore Runtime 없이 로컬에서 동작합니다.
 
@@ -28,7 +28,7 @@ LangGraph (langgraph_agent) + MCP + Skills + Bedrock / LiteLLM
 ### 주요 사용 흐름
 
 1. **채팅** — Task를 만들고 Skill/MCP를 고른 뒤 질문. 응답은 SSE로 스트리밍되며 `tasks.db`에 저장됩니다.
-2. **Knowledge Graph 열기** — 사이드바 브랜드 **Agent wiki (user)** 클릭 → 모달 iframe으로 `GET /api/graph` HTML 표시.
+2. **Knowledge Graph 열기** — 사이드바 브랜드 **LLM Wiki (user)** 클릭 → 모달 iframe으로 `GET /api/graph` HTML 표시.
 3. **패턴 전환** — 그래프 UI에서 Force Atlas / Neo4j Explore / Holistic View 선택 → `settings.json`의 `graph_pattern` 저장 후 HTML만 재생성.
 4. **문서검색** — 그래프의 **문서검색** 패널에서 자연어 질문 → 관련 노드 + corpus 본문 excerpt.
 5. **수동/증분 추출** — 대화가 쌓이면 백그라운드 job 또는 `graph/run_pipeline.py`로 corpus·그래프를 갱신.
@@ -36,7 +36,7 @@ LangGraph (langgraph_agent) + MCP + Skills + Bedrock / LiteLLM
 ### 디렉터리 구조 (요약)
 
 ```text
-agent-wiki/
+llm-wiki/
 ├── application/          # FastAPI · LangGraph · React web · Skills
 │   ├── server.py
 │   ├── chat.py / langgraph_agent.py
@@ -133,7 +133,7 @@ Agent는 도구(MCP)·Skill 지시문을 받아 ReAct 루프로 동작합니다.
 
 > 💡 **핵심 비유**: RAG는 데이터베이스 쿼리, LLM Wiki는 제2의 두뇌 — 경쟁 관계가 아니라 상호 보완 관계!
 
-agent-wiki에서는 **채팅 Agent(필요 시 RAG MCP)** 와 **그래프 문서검색**을 함께 둘 수 있습니다. 그래프 쪽은 임베딩 인덱스 없이 `graph.json` 순회 + 원문 excerpt로 답을 보강합니다.
+llm-wiki에서는 **채팅 Agent(필요 시 RAG MCP)** 와 **그래프 문서검색**을 함께 둘 수 있습니다. 그래프 쪽은 임베딩 인덱스 없이 `graph.json` 순회 + 원문 excerpt로 답을 보강합니다.
 
 
 
@@ -142,7 +142,7 @@ agent-wiki에서는 **채팅 Agent(필요 시 RAG MCP)** 와 **그래프 문서�
 
 ## Graph 
 
-agent-wiki에는 **두 개의 독립 그래프**가 있습니다. 입력·저장 위치·파이프라인이 다르며, 시각화 패턴(Force Atlas / Neo4j Explore / Holistic View)과 문서검색 UI는 공통입니다.
+llm-wiki에는 **두 개의 독립 그래프**가 있습니다. 입력·저장 위치·파이프라인이 다르며, 시각화 패턴(Force Atlas / Neo4j Explore / Holistic View)과 문서검색 UI는 공통입니다.
 
 | | **Knowledge Graph** | **Wiki Graph** |
 |--|---------------------|----------------|
@@ -267,7 +267,7 @@ Knowledge Graph·Wiki Graph 모두 `graph.json`을 **vis-network** HTML로 publi
 
 
 ```text
-Sidebar "Agent wiki (user)" 클릭
+Sidebar "LLM Wiki (user)" 클릭
   → KnowledgeGraphModal + iframe
   → GET /api/graph  (세션 쿠키의 graph.html)
 ```
@@ -373,7 +373,7 @@ Holistic view의 graph 화면입니다.
 
 | 역할 | 경로 |
 |------|------|
-| 파이프라인 코드 | `agent-wiki/graph/` (`run_pipeline.py`, `export_corpus.py`, …) |
+| 파이프라인 코드 | `llm-wiki/graph/` (`run_pipeline.py`, `export_corpus.py`, …) |
 | 사용자 작업 공간 | `{SESSION_STORAGE}/.session_storage/{user}/graph/` |
 | Corpus | `…/graph/corpus/*.md` |
 | 산출물 | `…/graph/out/graph.json`, `graph.html` (+ `GRAPH_REPORT.md`, `node_embeddings.json`) |
@@ -915,7 +915,7 @@ CLI `/graphify query`와 같은 BFS/DFS·budget 개념을 앱 문서검색이 �
 3. **gateway 없음**: AWS Bedrock Converse (boto3 자격증명). 모델은 `GRAPHIFY_LLM_MODEL` 등 — 상세는 [graph/README.md](./graph/README.md)
 
 ```bash
-cd agent-wiki/graph
+cd llm-wiki/graph
 python -m pip install -r requirements.txt
 python run_pipeline.py --user user01          # 증분: delta export + queue extract
 python run_pipeline.py --user user01 --full   # corpus 재구축 + 미캐시 재추출
@@ -933,8 +933,8 @@ python publish_out.py --user user01
 ### 설치 · 기동
 
 ```bash
-git clone https://github.com/kyopark2014/agent-wiki
-cd agent-wiki && pip install -r requirements.txt
+git clone https://github.com/kyopark2014/llm-wiki
+cd llm-wiki && pip install -r requirements.txt
 
 # 프론트 빌드 후 FastAPI (포트 8501)
 ./run_local.sh
@@ -946,9 +946,11 @@ uvicorn application.server:app --host 0.0.0.0 --port 8501
 
 브라우저: [http://localhost:8501](http://localhost:8501)
 
-- 최초 접속 시 User ID를 입력하면 쿠키로 세션이 유지됩니다.
+- 최초 접속 시 User ID를 입력하면 쿠키로 세션이 유지됩니다. 사이드바 브랜드는 **LLM Wiki (user)** 로 표시됩니다 (`projectName`: `llm-wiki`).
 - Agent는 AgentCore Runtime이 아니라 **로컬 LangGraph**로 동작합니다.
+- AgentCore Memory는 `projectName`에서 `-`→`_` 로 만든 이름(`llm_wiki`)을 씁니다. `application/config.json`의 `memory_id` / `agentcore_memory_role`은 installer가 채웁니다.
 - Knowledge Graph를 쓰려면 대화를 쌓은 뒤 Settings에서 기능을 켜고, 그래프가 없으면 rebuild/pipeline을 실행하세요.
+- AWS 인프라(S3·IAM·Memory 등): `python installer.py` / 제거: `python uninstaller.py` (`project_name`=`llm-wiki`).
 
 프론트만 수정할 때:
 
@@ -1139,7 +1141,7 @@ def summarize_conversation_segment(messages, *, prior_summary="", target_chars=.
 
 **정상 구성 = Tool Result Cap + Codex Compaction.** 둘 다 `call_model` 경로에서 순서대로 동작합니다. 도구 결과에는 LLM 요약을 쓰지 않고, 대화가 길어질 때만 compaction 요약을 씁니다.
 
-| | Codex (참고) | agent-wiki (현재) |
+| | Codex (참고) | llm-wiki (현재) |
 |--|--------------|---------------------|
 | 대화 압축 트리거 | window **90%** tokens | 동일 |
 | 대화 압축 후 유지 | 최근 user ≤20k tok + summary | 동일 + **current-turn tail** (Bedrock용) |

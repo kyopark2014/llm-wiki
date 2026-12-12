@@ -1,6 +1,6 @@
 # PDF 페이지 이미지 토큰 추정
 
-Wiki Sync Foundation Model Parser는 PDF를 페이지 PNG로 렌더한 뒤 vision LLM으로 Markdown을 뽑고, 그 텍스트로 그래프를 추출한다. 이 문서는 **비전 토큰 공식**, **agent-wiki의 DPI/축소 규칙**, **`error_code.pdf` 1페이지 실측**을 정리한다.
+Wiki Sync Foundation Model Parser는 PDF를 페이지 PNG로 렌더한 뒤 vision LLM으로 Markdown을 뽑고, 그 텍스트로 그래프를 추출한다. 이 문서는 **비전 토큰 공식**, **llm-wiki의 DPI/축소 규칙**, **`error_code.pdf` 1페이지 실측**을 정리한다.
 
 관련 문서: `graph-pipeline.md`(파이프라인), `graph/pdf2text.py`, `application/mcp_server_text_extraction.py`.
 
@@ -48,7 +48,7 @@ PDF page
 
 ---
 
-## agent-wiki가 실제로 만드는 이미지 크기
+## llm-wiki가 실제로 만드는 이미지 크기
 
 고정 해상도(예: 1024×1024)로 맞추지 않는다. **렌더 DPI**와 **픽셀/용량 한도**만 있다.
 

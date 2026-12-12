@@ -3,7 +3,7 @@
 
 Working directory is ``.session_storage/{user}/wiki`` (raw + graphify-out),
 NOT a shared global AGENT_WIKI_DIR. Implements detect → AST → semantic →
-build → HTML/JSON, with LiteLLM/Bedrock semantic extraction via agent-wiki
+build → HTML/JSON, with LiteLLM/Bedrock semantic extraction via llm-wiki
 graph/lib.
 
 Usage:

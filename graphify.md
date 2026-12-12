@@ -616,6 +616,6 @@ Graphiti 기본 추출에는 EXTRACTED/INFERRED **태그가 없습니다**. 대�
 | Graphiti ingest/search | `graphiti/graphiti_with_neo4j/ingest.py`, `search.py`                                                                            |
 | upstream Graphify      | [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify)                                                              |
 | 형제 저장소                 | [kyopark2014/graphify](https://github.com/kyopark2014/graphify), [kyopark2014/graphiti](https://github.com/kyopark2014/graphiti) |
-| 산출물 예시                 | `agent-wiki/application/graphify-out/`                                                                                           |
+| 산출물 예시                 | `llm-wiki/application/graphify-out/`                                                                                           |
 
 

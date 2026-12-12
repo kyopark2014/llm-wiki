@@ -1,10 +1,10 @@
-# Agent Wiki
+# LLM Wiki
 
 [한국어](./README.md)
 
 **Andrej Karpathy**, co-founder of OpenAI and former AI lead at Tesla, proposed querying data locally with an LLM Wiki built from structured Markdown. The idea is to explore and synthesize a local corpus as a **knowledge graph** without requiring RAG or a vector database.
 
-**agent-wiki** turns that idea into a **web Agent + automatic Knowledge Graph**.
+**llm-wiki** turns that idea into a **web Agent + automatic Knowledge Graph**.
 
 | What this project does | Description |
 |------------------------|-------------|
@@ -73,7 +73,7 @@ LangGraph (langgraph_agent) + MCP + Skills + Bedrock / LiteLLM
 ### Main user flows
 
 1. **Chat** — Create a Task, pick Skills/MCP, ask questions. Replies stream over SSE and land in `tasks.db`.
-2. **Open Knowledge Graph** — Click the sidebar brand **Agent wiki (user)** → modal iframe loads `GET /api/graph` HTML.
+2. **Open Knowledge Graph** — Click the sidebar brand **LLM Wiki (user)** → modal iframe loads `GET /api/graph` HTML.
 3. **Switch pattern** — In the graph UI choose Force Atlas / Neo4j Explore / Holistic View → save `graph_pattern` in `settings.json` and re-render HTML only.
 4. **Document search** — In the graph **Document search** panel, ask in natural language → related nodes + corpus body excerpts.
 5. **Manual / incremental extract** — As chats accumulate, refresh corpus/graph via a background job or `graph/run_pipeline.py`.
@@ -81,7 +81,7 @@ LangGraph (langgraph_agent) + MCP + Skills + Bedrock / LiteLLM
 ### Directory layout (summary)
 
 ```text
-agent-wiki/
+llm-wiki/
 ├── application/          # FastAPI · LangGraph · React web · Skills
 │   ├── server.py
 │   ├── chat.py / langgraph_agent.py
@@ -176,7 +176,7 @@ The Agent runs a ReAct loop with MCP tools and Skill instructions. Long chats us
 
 > 💡 **Key analogy**: RAG is a database query; LLM Wiki is a second brain — complementary, not competing.
 
-In agent-wiki you can run a **chat Agent (optional RAG MCP)** alongside **graph document search**. The graph path needs no embedding index: it walks `graph.json` and pulls raw-text excerpts.
+In llm-wiki you can run a **chat Agent (optional RAG MCP)** alongside **graph document search**. The graph path needs no embedding index: it walks `graph.json` and pulls raw-text excerpts.
 
 ## graphify
 
@@ -205,7 +205,7 @@ Upstream graphify CLI pipeline:
 detect() → extract() → build_graph() → cluster() → analyze() → report() → export()
 ```
 
-### Role inside agent-wiki
+### Role inside llm-wiki
 
 This repo does not depend only on the Cursor `/graphify` skill. The standalone [`graph/`](./graph/) pipeline reads the Agent chat DB and builds **tasks.db → corpus → graph.json → HTML**. The orchestrator is [run_pipeline.py](./graph/run_pipeline.py).
 
@@ -254,7 +254,7 @@ flowchart LR
 3. **No gateway**: AWS Bedrock Converse (boto3 credentials). Model via `GRAPHIFY_LLM_MODEL`, etc. — details in [graph/README.md](./graph/README.md)
 
 ```bash
-cd agent-wiki/graph
+cd llm-wiki/graph
 python -m pip install -r requirements.txt
 python run_pipeline.py --user user01          # incremental: delta export + queue extract
 python run_pipeline.py --user user01 --full   # rebuild corpus + re-extract uncached
@@ -276,7 +276,7 @@ For in-app visualization and document search, see [Graph](#graph) below.
 - Images: .png, .jpg, .webp (vision)
 - Video/Audio: .mp4, .mp3, .wav (Whisper transcription)
 
-The default input for the agent-wiki `graph/` pipeline is **conversation-turn markdown**. Folder-scale multimodal extraction uses the Skill/CLI `/graphify` path.
+The default input for the llm-wiki `graph/` pipeline is **conversation-turn markdown**. Folder-scale multimodal extraction uses the Skill/CLI `/graphify` path.
 
 ## Graph
 
@@ -285,7 +285,7 @@ The default input for the agent-wiki `graph/` pipeline is **conversation-turn ma
 ### Opening from the UI
 
 ```text
-Sidebar "Agent wiki (user)" click
+Sidebar "LLM Wiki (user)" click
   → KnowledgeGraphModal + iframe
   → GET /api/graph  (session cookie user’s graph.html)
 ```
@@ -618,7 +618,7 @@ def summarize_conversation_segment(messages, *, prior_summary="", target_chars=.
 
 **정상 구성 = Tool Result Cap + Codex Compaction.** 둘 다 `call_model` 경로에서 순서대로 동작합니다. 도구 결과에는 LLM 요약을 쓰지 않고, 대화가 길어질 때만 compaction 요약을 씁니다.
 
-| | Codex (참고) | agent-wiki (current) |
+| | Codex (참고) | llm-wiki (current) |
 |--|--------------|---------------------|
 | 대화 압축 트리거 | window **90%** tokens | 동일 |
 | 대화 압축 후 유지 | 최근 user ≤20k tok + summary | 동일 + **current-turn tail** (Bedrock용) |
@@ -637,8 +637,8 @@ def summarize_conversation_segment(messages, *, prior_summary="", target_chars=.
 ### Install and start
 
 ```bash
-git clone https://github.com/kyopark2014/agent-wiki
-cd agent-wiki && pip install -r requirements.txt
+git clone https://github.com/kyopark2014/llm-wiki
+cd llm-wiki && pip install -r requirements.txt
 
 # Build frontend, then FastAPI on port 8501
 ./run_local.sh
@@ -650,9 +650,11 @@ uvicorn application.server:app --host 0.0.0.0 --port 8501
 
 Browser: [http://localhost:8501](http://localhost:8501)
 
-- On first visit, enter a User ID; the session is kept via cookie.
+- On first visit, enter a User ID; the session is kept via cookie. The sidebar brand shows **LLM Wiki (user)** (`projectName`: `llm-wiki`).
 - The Agent runs as **local LangGraph**, not AgentCore Runtime.
+- AgentCore Memory uses the name derived from `projectName` with `-`→`_` (`llm_wiki`). `application/config.json` fields `memory_id` / `agentcore_memory_role` are filled by the installer.
 - For Knowledge Graph: accumulate chats, enable the feature in Settings, and run rebuild/pipeline if the graph is missing.
+- AWS infra (S3 · IAM · Memory, etc.): `python installer.py` / tear down: `python uninstaller.py` (`project_name`=`llm-wiki`).
 
 Frontend-only development:
 

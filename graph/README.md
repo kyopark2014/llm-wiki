@@ -1,4 +1,4 @@
-# agent-wiki / graph
+# llm-wiki / graph
 
 Agent 채팅 DB(`tasks.db`)를 **Graphify 스타일 지식 그래프**로 만들고, 사용자별 관계 HTML(`out/graph_{user}.html`)로 봅니다.
 
@@ -8,10 +8,10 @@ Agent 채팅 DB(`tasks.db`)를 **Graphify 스타일 지식 그래프**로 만들
 
 ## Agent UI에서 Knowledge Graph 보기
 
-사이드바 상단 브랜드 **Agent wiki (user)** 를 클릭하면, 로그인한 사용자의 knowledge graph가 새 탭으로 열립니다.
+사이드바 상단 브랜드 **LLM Wiki (user)** 를 클릭하면, 로그인한 사용자의 knowledge graph가 새 탭으로 열립니다.
 
 ```text
-Sidebar "Agent wiki (ksdyb)" 클릭
+Sidebar "LLM Wiki (ksdyb)" 클릭
   → 앱 내 팝업(모달) + iframe → GET /api/graph
   → graph/out/graph_ksdyb.html
 ```
@@ -28,7 +28,7 @@ Sidebar "Agent wiki (ksdyb)" 클릭
 
 1. 해당 사용자 그래프가 있어야 합니다.
    ```bash
-   cd agent-wiki/graph
+   cd llm-wiki/graph
    python run_pipeline.py --user ksdyb
    # → out/graph_ksdyb.html
    ```
@@ -99,7 +99,7 @@ flowchart TB
 | `pdf2text.py` | PDF→텍스트 (pdfplumber/pypdf 또는 Foundation Model Parser) |
 
 ```bash
-cd agent-wiki
+cd llm-wiki
 python graph/sync_wiki.py --user ksdyb
 python graph/sync_wiki.py --user ksdyb --full
 ```
@@ -107,7 +107,7 @@ python graph/sync_wiki.py --user ksdyb --full
 한 번에:
 
 ```bash
-cd agent-wiki/graph
+cd llm-wiki/graph
 python -m pip install -r requirements.txt
 # LiteLLM gateway: application/config.json (llm_gateway_url / llm_gateway_key)
 # If unset: Bedrock Converse via AWS credentials
@@ -156,7 +156,7 @@ Gateway 사용 시 Claude / GPT / Gemini 등 LiteLLM id를 그대로 쓰면 됩�
 ## 구성
 
 ```text
-agent-wiki/graph/
+llm-wiki/graph/
 ├── README.md
 ├── requirements.txt
 ├── .env                   # TASKS_DB_PATH, GRAPHIFY_LLM_MODEL (no secrets)

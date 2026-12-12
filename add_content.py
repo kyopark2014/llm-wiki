@@ -144,7 +144,7 @@ def main():
     region = config['region']
     s3_bucket = config['s3_bucket']
     knowledge_base_id = config['knowledge_base_id']
-    project_name = config.get('projectName', 'agent-wiki')
+    project_name = config.get('projectName', 'llm-wiki')
     
     # Initialize AWS clients
     s3_client = boto3.client('s3', region_name=region)
