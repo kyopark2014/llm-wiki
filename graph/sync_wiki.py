@@ -131,6 +131,10 @@ def _resolve_inputs(
         raw_dir = wiki / "raw"
         if raw_dir.is_dir() and any(raw_dir.iterdir()):
             _add(raw_dir)
+        # Answers filed back by the wiki MCP ``save_to_wiki`` tool.
+        notes_dir = wiki / "notes"
+        if notes_dir.is_dir() and any(notes_dir.glob("*.md")):
+            _add(notes_dir)
         if not resolved:
             _add(_default_input(wiki))
 
@@ -232,6 +236,7 @@ def _detect_incremental_targets(
 
     merged = _merge_detections(parts)
     manifest = load_manifest(str(manifest_path))
+    stored_hashes = _load_hashes(manifest_path.parent)
 
     file_map = merged.get("files") or {}
     if not manifest:
@@ -251,7 +256,15 @@ def _detect_incremental_targets(
                 current_mtime = Path(f).stat().st_mtime
             except OSError:
                 current_mtime = 0.0
-            if stored_mtime is None or current_mtime > stored_mtime:
+            stored_hash = stored_hashes.get(f)
+            if stored_mtime is None:
+                changed = True
+            elif stored_hash:
+                # Content hash is authoritative (re-upload with same text = unchanged).
+                changed = _file_sha256(f) != stored_hash
+            else:
+                changed = current_mtime > stored_mtime
+            if changed:
                 new_files[ftype].append(f)
             else:
                 unchanged_files[ftype].append(f)
@@ -266,6 +279,42 @@ def _detect_incremental_targets(
     merged["new_total"] = new_total
     merged["deleted_files"] = deleted_files
     return merged
+
+
+def _hashes_path(out: Path) -> Path:
+    return out / "content_hashes.json"
+
+
+def _file_sha256(path: str) -> str | None:
+    import hashlib
+
+    try:
+        h = hashlib.sha256()
+        with open(path, "rb") as fh:
+            for block in iter(lambda: fh.read(1 << 20), b""):
+                h.update(block)
+        return h.hexdigest()
+    except OSError:
+        return None
+
+
+def _load_hashes(out: Path) -> dict[str, str]:
+    try:
+        data = json.loads(_hashes_path(out).read_text(encoding="utf-8"))
+        return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_hashes(out: Path, files: dict[str, list] | None) -> None:
+    """Persist content hashes of corpus files (failed files are excluded by caller)."""
+    hashes: dict[str, str] = {}
+    for flist in (files or {}).values():
+        for f in flist or []:
+            digest = _file_sha256(f)
+            if digest:
+                hashes[f] = digest
+    _hashes_path(out).write_text(json.dumps(hashes, indent=1), encoding="utf-8")
 
 
 def _save_wiki_manifest(out: Path, files: dict[str, list] | None) -> None:
@@ -745,6 +794,29 @@ def _rewrite_extract_sources(
     return extraction
 
 
+def _tag_synthesized(extraction: dict[str, Any], notes_dir: Path) -> None:
+    """Mark nodes/edges that came from saved answers (not original documents)."""
+    try:
+        root = str(notes_dir.resolve()) + os.sep
+    except OSError:
+        return
+    n = 0
+    for coll in ("nodes", "edges", "hyperedges"):
+        for item in extraction.get(coll) or []:
+            src = item.get("source_file") if isinstance(item, dict) else None
+            if not src:
+                continue
+            try:
+                resolved = str(Path(str(src)).resolve())
+            except OSError:
+                continue
+            if resolved.startswith(root):
+                item["origin"] = "synthesized"
+                n += coll == "nodes"
+    if n:
+        print(f"[wiki sync] {n} node(s) from saved answers tagged origin=synthesized", flush=True)
+
+
 def _merge_extracts(ast: dict[str, Any], sem: dict[str, Any]) -> dict[str, Any]:
     seen: set[str] = set()
     nodes: list[dict] = []
@@ -1031,6 +1103,7 @@ def run_sync(
     print(f"[wiki sync] sources ({len(targets)}): {input_label}", flush=True)
 
     from graphify.build import build_from_json
+    from lib.build_graph import sanitize_extraction
     from graphify.cluster import cluster
     from graphify.detect import detect
     from networkx.readwrite import json_graph
@@ -1186,7 +1259,36 @@ def run_sync(
             parallel_chunks=use_parallel,
         )
 
+    # Docs that yielded no nodes (LLM failure / empty answer) are "failed":
+    # not recorded in the manifest, so the next Sync retries them.
+    failed_files: set[str] = set()
+    if doc_files and not (code_only and use_incremental and not doc_files):
+        with_nodes = {
+            str(Path(n.get("source_file") or "").resolve())
+            for n in (sem.get("nodes") or [])
+            if n.get("source_file")
+        }
+        for f in doc_files:
+            try:
+                if str(Path(f).resolve()) not in with_nodes:
+                    failed_files.add(f)
+            except OSError:
+                failed_files.add(f)
+    if failed_files:
+        print(
+            f"[wiki sync] WARNING: {len(failed_files)} file(s) produced no graph "
+            "nodes and will be retried on the next Sync: "
+            + ", ".join(Path(f).name for f in sorted(failed_files)),
+            flush=True,
+        )
+        if len(failed_files) == len(doc_files) and not code_files:
+            raise SystemExit(
+                "ERROR: 문서에서 그래프를 추출하지 못했습니다 "
+                f"({len(failed_files)}개 파일). 잠시 후 Sync를 다시 실행하세요."
+            )
+
     merged = _merge_extracts(ast, sem)
+    _tag_synthesized(merged, wiki / "notes")
     (out / ".graphify_extract.json").write_text(
         json.dumps(merged, indent=2), encoding="utf-8"
     )
@@ -1204,6 +1306,23 @@ def run_sync(
         except TypeError:
             G_existing = json_graph.node_link_graph(existing_data)
         G_new = build_from_json(sanitize_extraction(merged))
+        refreshed_files = {
+            str(Path(f).resolve())
+            for f in (code_files + doc_files)
+            if f not in failed_files
+        }
+        stale = [
+            n
+            for n, d in G_existing.nodes(data=True)
+            if d.get("source_file")
+            and str(Path(str(d.get("source_file"))).resolve()) in refreshed_files
+        ]
+        if stale:
+            G_existing.remove_nodes_from(stale)
+            print(
+                f"Replaced {len(stale)} stale node(s) of {len(refreshed_files)} "
+                "re-extracted file(s)"
+            )
         deleted = set(
             json.loads((out / ".graphify_incremental.json").read_text()).get(
                 "deleted_files", []
@@ -1238,10 +1357,18 @@ def run_sync(
         print("[wiki sync] build graph + cluster + export…", flush=True)
         _build_from_extract(merged, detection, out=out, input_label=input_label)
 
-    _save_wiki_manifest(out, detection.get("files") if isinstance(detection, dict) else None)
+    det_files = detection.get("files") if isinstance(detection, dict) else None
+    if failed_files and det_files:
+        det_files = {
+            k: [f for f in (v or []) if f not in failed_files]
+            for k, v in det_files.items()
+        }
+    _save_wiki_manifest(out, det_files)
+    _save_hashes(out, det_files)
 
     return {
         "status": "ready",
+        "failed_files": sorted(failed_files),
         "wiki": str(wiki),
         "input": input_label,
         "inputs": [str(t) for t in targets],

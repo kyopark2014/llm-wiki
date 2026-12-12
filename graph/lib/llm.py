@@ -8,6 +8,7 @@ Gateway path uses OpenAI-compatible /v1 (any LiteLLM model id). When
 from __future__ import annotations
 
 import json
+import os
 import re
 from typing import Any
 
@@ -355,7 +356,7 @@ def _chat_json_gateway(
     return data
 
 
-def chat_json(
+def _chat_json_once(
     messages: list[dict[str, str]],
     *,
     model: str | None = None,
@@ -372,3 +373,31 @@ def chat_json(
             messages, model=model, temperature=temperature, gw=gw
         )
     return _chat_json_bedrock(messages, model=model)
+
+
+def _json_retries() -> int:
+    try:
+        return max(1, int((os.environ.get("GRAPHIFY_LLM_JSON_RETRIES") or "3").strip()))
+    except ValueError:
+        return 3
+
+
+def chat_json(
+    messages: list[dict[str, str]],
+    *,
+    model: str | None = None,
+    temperature: float | None = None,
+) -> dict[str, Any]:
+    """``_chat_json_once`` with retries for empty / truncated / malformed JSON."""
+    last: Exception | None = None
+    for attempt in range(1, _json_retries() + 1):
+        try:
+            return _chat_json_once(messages, model=model, temperature=temperature)
+        except json.JSONDecodeError as exc:
+            last = exc
+            print(
+                f"  LLM returned invalid JSON (attempt {attempt}/{_json_retries()}): {exc}",
+                flush=True,
+            )
+    assert last is not None
+    raise last

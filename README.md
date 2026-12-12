@@ -485,6 +485,12 @@ Sources / raw (없으면 Wiki 루트)
 ```
 
 증분 Sync는 `graph.json` + `manifest.json`이 있으면 Source 개수와 무관하게 **변경·신규 파일만** 재추출합니다. Foundation Model Parser를 나중에 켜도 이미 처리된 PDF는 다시 돌리지 않고, 새로 추가된 파일만 현재 파서 설정을 씁니다. 전체 재처리는 Sync의 full 모드가 필요할 때입니다.
+
+증분 Sync 보강:
+
+- **변경 판정은 내용 hash(sha256)입니다.** 같은 문서를 다시 올려도 내용이 같으면 `unchanged`이고(`content_hashes.json`), 내용이 바뀐 파일은 이전 노드를 지우고 새 추출 결과로 교체합니다.
+- **추출에 실패한 파일은 다음 Sync에서 다시 시도합니다.** 노드를 하나도 못 만든 파일은 manifest·hash에 기록하지 않고, 모두 실패하면 Sync가 error로 끝납니다. LLM이 빈 응답·끊긴 JSON을 돌려주면 자동 재시도합니다(`GRAPHIFY_LLM_JSON_RETRIES`, 기본 3). 모델이 한글 파일명을 바꿔 쓴 `source_file`은 실제 파일로 되돌립니다.
+- **질문 답변 저장**: 아래 `save_to_wiki`가 `{user}/wiki/notes/`에 쓴 노트도 Sync 입력입니다. 해당 노드에는 `origin: synthesized`가 붙습니다.
 업스트림 graphify CLI 파이프라인(동일 계열):
 
 ```
@@ -883,6 +889,8 @@ CLI `/graphify query`와 같은 BFS/DFS·budget 개념을 앱 문서검색이 �
 - 사용자별 경로는 채팅 시 `AGENTCORE_USER_ID`로 MCP 프로세스에 주입 (`chat.py`)
 - Knowledge Graph가 Settings에서 Off이면 `graph memory`는 검색을 거부합니다. Wiki는 Sync로 `graph.json`이 생긴 뒤에만 검색됩니다
 - Knowledge Graph가 On이면 채팅 시 **`graph memory`는 자동 첨부**됩니다. **`wiki`는 MCP 목록에서 직접 선택**합니다
+
+`wiki`에는 `recall_wiki` 외에 **`save_to_wiki(question, answer, sources)`** 도 있습니다. 에이전트가 `recall_wiki` 근거로 의미 있는 답을 만들면 **사용자 확인 없이 자동으로** `{user}/wiki/notes/{질문 hash}.md`에 저장합니다(같은 질문은 덮어씀). 저장 조건은 답변 200자 이상 · 근거 `sources` 있음 · "찾지 못했다"류가 아님이며, 맞지 않으면 `skipped`와 이유를 돌려줍니다. 다음 Sync(증분)가 노트를 그래프에 편입합니다. 합성한 내용이므로 인용은 원문 `source`로 하세요.
 
 `wiki` 등록: `application/mcp.list` + `mcp_config.py` (`"wiki"` → `mcp_server_wiki.py`).
 

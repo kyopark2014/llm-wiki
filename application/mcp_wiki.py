@@ -147,3 +147,77 @@ def recall_wiki(
 
     contents = _extract_contents(result)
     return {"text": contents}
+
+
+# ---------------------------------------------------------------------------
+# save_to_wiki: file good answers back into the wiki (auto-approved)
+# ---------------------------------------------------------------------------
+
+_MIN_NOTE_CHARS = int(os.environ.get("WIKI_NOTE_MIN_CHARS") or "200")
+_MAX_NOTE_CHARS = 20000
+_NEGATIVE_MARKERS = (
+    "찾지 못", "찾을 수 없", "정보가 없", "알 수 없", "그래프가 아직 없",
+    "no relevant", "not found", "could not find", "no information",
+)
+
+
+def _note_rejection(question: str, answer: str, sources: List[str]) -> Optional[str]:
+    """Auto-approval gate. Returns a reason when the answer must not be saved."""
+    if not question:
+        return "question is required"
+    if len(answer) < _MIN_NOTE_CHARS:
+        return f"답변이 너무 짧아 저장하지 않았습니다 (최소 {_MIN_NOTE_CHARS}자)"
+    if not sources:
+        return "근거 source가 없어 저장하지 않았습니다 (recall_wiki 발췌의 source를 넘겨 주세요)"
+    head = answer[:300].lower()
+    if any(m in head for m in _NEGATIVE_MARKERS):
+        return "근거를 찾지 못한 답변은 저장하지 않았습니다"
+    return None
+
+
+def save_to_wiki(
+    question: str,
+    answer: str,
+    sources: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """Save a synthesized answer as ``{wiki}/notes/<hash>.md`` (auto-approved).
+
+    The same question overwrites its previous note. The next Wiki Sync reads
+    ``notes/`` as extra corpus and tags the resulting nodes ``origin=synthesized``.
+    """
+    import hashlib
+    from datetime import datetime, timezone
+
+    try:
+        import utils
+    except ImportError as e:
+        return _error(f"Wiki unavailable: {e}")
+
+    user_id = _current_user_id() or "default"
+    question = " ".join((question or "").split())
+    answer = (answer or "").strip()[:_MAX_NOTE_CHARS]
+    srcs = [str(x).strip() for x in (sources or []) if str(x).strip()]
+    reason = _note_rejection(question, answer, srcs)
+    if reason:
+        return {"status": "skipped", "saved": False, "reason": reason}
+
+    digest = hashlib.sha256(question.lower().encode("utf-8")).hexdigest()[:12]
+    dest = Path(utils.get_user_wiki_dir(user_id)) / "notes" / f"{digest}.md"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    body = (
+        f"# {question}\n\n"
+        "> origin: synthesized — 질문 답변에서 자동 저장된 노트입니다. 원문이 아닙니다.\n"
+        f"> saved: {stamp}\n\n"
+        f"{answer}\n\n## 근거 (Sources)\n\n"
+        + "\n".join(f"- {x}" for x in srcs)
+        + "\n"
+    )
+    dest.write_text(body, encoding="utf-8")
+    logger.info("save_to_wiki user=%s note=%s", user_id, dest.name)
+    return {
+        "status": "saved",
+        "saved": True,
+        "note": f"notes/{dest.name}",
+        "message": "저장했습니다. 다음 Wiki Sync(증분)에서 그래프에 반영됩니다.",
+    }
