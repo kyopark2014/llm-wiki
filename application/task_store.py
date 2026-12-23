@@ -31,6 +31,9 @@ _GLOBAL_DB_PATH = working_db_path()
 
 DEFAULT_MODEL = "Claude 4.6 Sonnet"
 
+MESSAGE_STATUS_STREAMING = "streaming"
+MESSAGE_STATUS_DONE = "done"
+
 _USER_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS tasks (
   id TEXT PRIMARY KEY,
@@ -145,6 +148,7 @@ def _apply_task_column_migrations(conn: sqlite3.Connection) -> None:
         "ALTER TABLE tasks ADD COLUMN pinned INTEGER DEFAULT 0",
         "ALTER TABLE tasks ADD COLUMN memory_enabled INTEGER DEFAULT 1",
         "ALTER TABLE tasks ADD COLUMN llm_gateway_enabled INTEGER DEFAULT 0",
+        "ALTER TABLE messages ADD COLUMN status TEXT DEFAULT 'done'",
     ):
         try:
             conn.execute(stmt)
@@ -392,6 +396,9 @@ def _row_to_message(row: sqlite3.Row) -> dict[str, Any]:
         "images": json.loads(row["images_json"] or "[]"),
         "tool_events": json.loads(row["tool_events_json"] or "[]"),
         "created_at": row["created_at"],
+        "status": (
+            row["status"] if "status" in row.keys() and row["status"] else MESSAGE_STATUS_DONE
+        ),
     }
 
 
@@ -740,6 +747,12 @@ def add_message(
     message_id = str(uuid.uuid4())
     now = _now_iso()
     with _connect_user(user_id) as conn:
+        if role == "assistant":
+            # The final message replaces any in-progress streaming draft.
+            conn.execute(
+                "DELETE FROM messages WHERE task_id = ? AND role = 'assistant' AND status = ?",
+                (task_id, MESSAGE_STATUS_STREAMING),
+            )
         conn.execute(
             """
             INSERT INTO messages (
@@ -776,6 +789,66 @@ def add_message(
             "SELECT * FROM messages WHERE id = ?", (message_id,)
         ).fetchone()
     return _row_to_message(row) if row else {}
+
+
+def upsert_streaming_message(
+    task_id: str,
+    user_id: str,
+    content: str,
+    *,
+    images: list[str] | None = None,
+    tool_events: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Create or update the in-progress assistant row for a task."""
+    now = _now_iso()
+    images_json = json.dumps(images or [], ensure_ascii=False)
+    events_json = json.dumps(tool_events or [], ensure_ascii=False)
+    with _connect_user(user_id) as conn:
+        row = conn.execute(
+            """
+            SELECT id FROM messages
+            WHERE task_id = ? AND role = 'assistant' AND status = ?
+            ORDER BY created_at DESC LIMIT 1
+            """,
+            (task_id, MESSAGE_STATUS_STREAMING),
+        ).fetchone()
+        if row:
+            message_id = row["id"]
+            conn.execute(
+                """
+                UPDATE messages
+                SET content = ?, images_json = ?, tool_events_json = ?
+                WHERE id = ?
+                """,
+                (content, images_json, events_json, message_id),
+            )
+        else:
+            message_id = str(uuid.uuid4())
+            conn.execute(
+                """
+                INSERT INTO messages (
+                  id, task_id, role, content, images_json,
+                  tool_events_json, created_at, status
+                ) VALUES (?, ?, 'assistant', ?, ?, ?, ?, ?)
+                """,
+                (
+                    message_id,
+                    task_id,
+                    content,
+                    images_json,
+                    events_json,
+                    now,
+                    MESSAGE_STATUS_STREAMING,
+                ),
+            )
+        conn.execute(
+            "UPDATE tasks SET updated_at = ? WHERE id = ?", (now, task_id)
+        )
+        saved = conn.execute(
+            "SELECT * FROM messages WHERE id = ?", (message_id,)
+        ).fetchone()
+    _after_write(user_id)
+    return _row_to_message(saved) if saved else {}
 
 
 def update_message_tool_events(
