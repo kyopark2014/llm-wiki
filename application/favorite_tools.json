@@ -1,7 +1,6 @@
 {
   "MCP": [
-    "websearch",
-    "web_fetch"
+    "websearch"
   ],
   "SKILL": [
     "graphify"
