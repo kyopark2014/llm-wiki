@@ -2126,7 +2126,7 @@ async def create_agent(
     # mcp_config registers the retrieve server as "kb_retriever"
     for server_name in (
         "memory",
-        "graph memory",
+        "conversation-map",
         "wiki",
         "kb_retriever",
         "kb-retriever",

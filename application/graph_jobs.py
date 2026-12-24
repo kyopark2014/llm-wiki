@@ -218,14 +218,14 @@ def ensure_graph_job(user_id: str, *, force: bool = False) -> dict[str, Any]:
         from application import utils
 
         if not utils.is_knowledge_graph_enabled(user_id):
-            logger.info("Knowledge Graph disabled for %s — skip ensure_graph_job", user_id)
+            logger.info("Conversation Map disabled for %s — skip ensure_graph_job", user_id)
             return {
                 "status": "disabled",
                 "error": None,
                 "enabled": False,
             }
     except Exception:
-        logger.exception("Failed to read Knowledge Graph setting for %s", user_id)
+        logger.exception("Failed to read Conversation Map setting for %s", user_id)
 
     with _lock:
         state = _get_or_create(user_id)
@@ -258,7 +258,7 @@ def ensure_graph_job(user_id: str, *, force: bool = False) -> dict[str, Any]:
 
         state.status = "queued"
         state.error = None
-        state.message = "Knowledge 동기화를 백그라운드에서 시작합니다."
+        state.message = "Conversation Map 동기화를 백그라운드에서 시작합니다."
         state.started_at = _now()
         state.finished_at = None
         state.updated_at = state.started_at
@@ -321,7 +321,7 @@ def _run_pipeline(user_id: str, force: bool = False) -> None:
             now = _now()
             state.status = "ready"
             state.error = None
-            state.message = "Knowledge 동기화가 완료되었습니다."
+            state.message = "Conversation Map 동기화가 완료되었습니다."
             state.last_success_at = now
             state.finished_at = now
             state.updated_at = now

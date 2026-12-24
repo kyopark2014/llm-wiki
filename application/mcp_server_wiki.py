@@ -25,7 +25,7 @@ try:
             "Search the user's Wiki Graph (uploaded documents / Sources corpus) "
             "with the same document-search path as the Wiki Graph UI. "
             "Use when the answer depends on wiki documents, PDFs, or synced "
-            "source folders — not past chat history (use graph memory for that). "
+            "source folders — not past chat history (use conversation-map for that). "
             "After answering from recall_wiki excerpts with a substantive synthesis, "
             "call save_to_wiki(question, answer, sources) to keep it in the wiki "
             "(auto-approved); skip it for trivial, short, or 'not found' answers."

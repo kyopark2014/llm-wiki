@@ -6,7 +6,7 @@ _script_dir = os.path.dirname(os.path.abspath(__file__))
 if _script_dir not in sys.path:
     sys.path.insert(0, _script_dir)
 
-import mcp_graph_memory
+import mcp_conversation_map
 
 from typing import Dict, Literal, Optional
 from mcp.server.mcpserver import MCPServer
@@ -16,13 +16,13 @@ logging.basicConfig(
     format="%(filename)s:%(lineno)d | %(message)s",
     handlers=[logging.StreamHandler(sys.stderr)],
 )
-logger = logging.getLogger("graph-memory")
+logger = logging.getLogger("conversation-map")
 
 try:
     mcp = MCPServer(
-        name="graph memory",
+        name="conversation-map",
         instructions=(
-            "Search the user's Knowledge Graph (past conversation history) "
+            "Search the user's Conversation Map (past conversation history) "
             "with the same document-search path as the graph UI. "
             "Use when the answer depends on topics, entities, or events "
             "from earlier chats stored in the graph."
@@ -35,16 +35,16 @@ except Exception as e:
 
 
 ######################################
-# knowledge graph memory
+# conversation map
 ######################################
 @mcp.tool()
-def recall_graph_memory(
+def recall_conversation_map(
     question: str,
     mode: Optional[Literal["bfs", "dfs"]] = "bfs",
     budget: Optional[int] = 2000,
 ) -> Dict:
     """
-    Search the user's Knowledge Graph for past conversation history related to the question.
+    Search the user's Conversation Map for past conversation history related to the question.
 
     Same behavior as the graph screen document search (POST /api/graph/query):
     finds matching nodes (label / source text / optional embedding hybrid),
@@ -52,7 +52,7 @@ def recall_graph_memory(
     prior chats (topic/relation metadata is omitted).
 
     Call this when the user asks about something they discussed before, or when
-    personal/historical context may live in the knowledge graph rather than
+    personal/historical context may live in the conversation map rather than
     AgentCore Memory alone (Korean: 과거 대화, 히스토리, 예전에 말한, 그래프).
 
     Args:
@@ -69,10 +69,10 @@ def recall_graph_memory(
         On error:
             {"status": "error", "content": [{"text": "..."}]}
     """
-    logger.info("###### recall_graph_memory ######")
+    logger.info("###### recall_conversation_map ######")
     logger.info(f"question: {question}, mode: {mode}, budget: {budget}")
 
-    return mcp_graph_memory.recall_graph_memory(question, mode=mode, budget=budget)
+    return mcp_conversation_map.recall_conversation_map(question, mode=mode, budget=budget)
 
 
 if __name__ == "__main__":

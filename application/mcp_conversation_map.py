@@ -1,9 +1,9 @@
 """
-Knowledge Graph memory tool for MCP.
+Conversation Map memory tool for MCP.
 
 Wraps application.graph_query.query_user_graph — the same BFS/DFS + excerpt
 path used by POST /api/graph/query (graph UI document search) — so the agent
-can recall past conversation history stored in the user's knowledge graph.
+can recall past conversation history stored in the user's conversation map.
 
 Return shape mirrors mcp_memory.recall_memory(retrieve):
   success → {"text": [<content items LLM can cite>]}
@@ -23,7 +23,7 @@ logging.basicConfig(
     format="%(filename)s:%(lineno)d | %(message)s",
     handlers=[logging.StreamHandler(sys.stderr)],
 )
-logger = logging.getLogger("graph-memory")
+logger = logging.getLogger("conversation-map")
 
 _script_dir = os.path.dirname(os.path.abspath(__file__))
 if _script_dir not in sys.path:
@@ -53,7 +53,7 @@ def _extract_contents(result: dict[str, Any]) -> List[Any]:
 
     if result.get("message") and not result.get("nodes") and not result.get("sources"):
         # No matches — keep empty list like memory retrieve with no hits
-        logger.info("graph memory empty: %s", result.get("message"))
+        logger.info("conversation-map empty: %s", result.get("message"))
         return contents
 
     excerpt_count = 0
@@ -84,13 +84,13 @@ def _extract_contents(result: dict[str, Any]) -> List[Any]:
     return contents
 
 
-def recall_graph_memory(
+def recall_conversation_map(
     question: str,
     mode: Optional[Literal["bfs", "dfs"]] = "bfs",
     budget: Optional[int] = 2000,
 ) -> Dict[str, Any]:
     """
-    Search the current user's knowledge graph for past history related to ``question``.
+    Search the current user's conversation map for past history related to ``question``.
 
     Same semantics as the graph UI document search (POST /api/graph/query).
     On success returns ``{"text": [...]}`` like memory retrieve.
@@ -100,7 +100,7 @@ def recall_graph_memory(
         from graph_query import query_user_graph
     except ImportError as e:
         logger.error(f"Failed to import graph modules: {e}")
-        return _error(f"Graph memory unavailable: {e}")
+        return _error(f"Conversation map unavailable: {e}")
 
     user_id = _current_user_id()
     if not user_id:
@@ -108,7 +108,7 @@ def recall_graph_memory(
         logger.info("AGENTCORE_USER_ID was empty, using default: %s", user_id)
 
     logger.info(
-        "###### recall_graph_memory ###### user_id=%s question=%r mode=%s budget=%s",
+        "###### recall_conversation_map ###### user_id=%s question=%r mode=%s budget=%s",
         user_id,
         question,
         mode,
@@ -117,7 +117,7 @@ def recall_graph_memory(
 
     if not utils.is_knowledge_graph_enabled(user_id):
         return _error(
-            "Knowledge Graph is disabled in Settings. "
+            "Conversation Map is disabled in Settings. "
             "Enable it to search past conversation history."
         )
 
@@ -129,7 +129,7 @@ def recall_graph_memory(
     graph_json = graph_root / "out" / "graph.json"
     if not graph_json.is_file():
         return _error(
-            "그래프가 아직 없습니다. Knowledge Graph를 생성한 뒤 다시 검색하세요."
+            "그래프가 아직 없습니다. Conversation Map을 생성한 뒤 다시 검색하세요."
         )
 
     try:
@@ -146,7 +146,7 @@ def recall_graph_memory(
     except FileNotFoundError as e:
         return _error(str(e))
     except Exception as e:  # noqa: BLE001
-        logger.exception("graph memory failed")
+        logger.exception("conversation-map failed")
         return _error(f"query failed: {e}")
 
     contents = _extract_contents(result)

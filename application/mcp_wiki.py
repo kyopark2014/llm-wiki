@@ -5,7 +5,7 @@ Wraps application.graph_query.query_user_graph — the same BFS/DFS + excerpt
 path used by POST /api/wiki/query (Wiki Graph UI document search) — so the
 agent can search the user's wiki corpus (raw / Sources / converted docs).
 
-Return shape mirrors mcp_graph_memory.recall_graph_memory:
+Return shape mirrors mcp_conversation_map.recall_conversation_map:
   success → {"text": [<content items LLM can cite>]}
   error   → {"status": "error", "content": [{"text": "..."}]}
 """

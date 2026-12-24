@@ -2,7 +2,7 @@
 
 [English](./README_en.md)
 
-OpenAI 공동 창업자이자 Tesla 전 AI 리드인 **Andrej Karpathy**는 구조화된 Markdown을 이용해 로컬에서 LLM Wiki를 활용하여 데이터를 조회하는 방법을 제안하였습니다. RAG/벡터 DB 없이도 로컬 코퍼스를 **지식 그래프**로 조회·합성할 수 있는 흐름입니다. 여기에서는 **llm-wiki** 를 **웹 Agent + 자동 Knowledge Graph**로 구현합니다.
+OpenAI 공동 창업자이자 Tesla 전 AI 리드인 **Andrej Karpathy**는 구조화된 Markdown을 이용해 로컬에서 LLM Wiki를 활용하여 데이터를 조회하는 방법을 제안하였습니다. RAG/벡터 DB 없이도 로컬 코퍼스를 **지식 그래프**로 조회·합성할 수 있는 흐름입니다. 여기에서는 **llm-wiki** 를 **웹 Agent + 자동 Conversation Map**으로 구현합니다.
 
 Web UI는 **FastAPI + React**이며, Agent는 **같은 프로세스**의 LangGraph로 실행합니다. 별도 AgentCore Runtime 없이 로컬에서 동작합니다.
 
@@ -28,7 +28,7 @@ LangGraph (langgraph_agent) + MCP + Skills + Bedrock / LiteLLM
 ### 주요 사용 흐름
 
 1. **채팅** — Task를 만들고 Skill/MCP를 고른 뒤 질문. 응답은 SSE로 스트리밍되며 `tasks.db`에 저장됩니다.
-2. **Knowledge Graph 열기** — 사이드바 브랜드 **LLM Wiki (user)** 클릭 → 모달 iframe으로 `GET /api/graph` HTML 표시.
+2. **Conversation Map 열기** — 사이드바 브랜드 **LLM Wiki (user)** 클릭 → 모달 iframe으로 `GET /api/graph` HTML 표시.
 3. **패턴 전환** — 그래프 UI에서 Force Atlas / Neo4j Explore / Holistic View 선택 → `settings.json`의 `graph_pattern` 저장 후 HTML만 재생성.
 4. **문서검색** — 그래프의 **문서검색** 패널에서 자연어 질문 → 관련 노드 + corpus 본문 excerpt.
 5. **수동/증분 추출** — 대화가 쌓이면 백그라운드 job 또는 `graph/run_pipeline.py`로 corpus·그래프를 갱신.
@@ -43,7 +43,7 @@ llm-wiki/
 │   ├── graph_query.py / graph_jobs.py
 │   ├── api/routes_graph.py
 │   └── web/              # React SPA
-├── graph/                # 단독 Knowledge Graph 파이프라인
+├── graph/                # 단독 Conversation Map 파이프라인
 │   ├── run_pipeline.py
 │   ├── export_corpus.py / run_extract.py / publish_out.py
 │   └── lib/              # semantic, patterns, ask_panel, …
@@ -52,7 +52,7 @@ llm-wiki/
 └── requirements.txt
 ```
 
-사용자별 세션 데이터(대화 DB, Knowledge Graph, Wiki Graph, settings)는 `.session_storage/{user}/` 아래에 둡니다. Knowledge Graph는 `{user}/graph/out/graph.html`, Wiki Graph는 `{user}/wiki/graphify-out/`입니다. 상세는 [Knowledge Graph](#knowledge-graph) · [Wiki Graph](#wiki-graph) · [graph/README.md](./graph/README.md)를 참고하세요.
+사용자별 세션 데이터(대화 DB, Conversation Map, Wiki Graph, settings)는 `.session_storage/{user}/` 아래에 둡니다. Conversation Map은 `{user}/graph/out/graph.html`, Wiki Graph는 `{user}/wiki/graphify-out/`입니다. 상세는 [Conversation Map](#conversation-map) · [Wiki Graph](#wiki-graph) · [graph/README.md](./graph/README.md)를 참고하세요.
 
 ## Operation Architecture
 
@@ -111,9 +111,9 @@ flowchart TB
 | 화면 / 기능 | 설명 |
 |-------------|------|
 | Task Chat | 태스크별 세션 + SSE 스트리밍 (`chat.run_agent`). 핀·이름 변경·삭제 지원 |
-| Skill / MCP | 사이드바에서 Skill·MCP 선택 (기본 예: graphify, websearch, web_fetch, **wiki**, **graph memory**) |
+| Skill / MCP | 사이드바에서 Skill·MCP 선택 (기본 예: graphify, websearch, web_fetch, **wiki**, **conversation-map**) |
 | 파일 업로드 | 이미지·문서 첨부 후 Agent에 전달 |
-| Knowledge Graph | Settings → **Knowledge** → Graph, 또는 브랜드 클릭 → `KnowledgeGraphModal` → `/api/graph` |
+| Conversation Map | Settings → **Conversation Map** → Graph, 또는 브랜드 클릭 → `KnowledgeGraphModal` → `/api/graph` |
 | Wiki Graph | Settings → **Wiki** → Sync / Graph / Configure |
 | Settings | Knowledge On/Off·Sync, Wiki Sync, `graph_pattern` 등 사용자 설정 |
 
@@ -144,15 +144,15 @@ llm-wiki에서는 **채팅 Agent(필요 시 RAG MCP)** 와 **그래프 문서검
 
 llm-wiki에는 **두 개의 독립 그래프**가 있습니다. 입력·저장 위치·파이프라인이 다르며, 시각화 패턴(Force Atlas / Neo4j Explore / Holistic View)과 문서검색 UI는 공통입니다.
 
-| | **Knowledge Graph** | **Wiki Graph** |
+| | **Conversation Map** | **Wiki Graph** |
 |--|---------------------|----------------|
 | 원본 | Agent 대화 (`tasks.db`) | `raw` / Sources / Wiki 폴더 |
 | 루트 | `.session_storage/{user}/graph/` | `.session_storage/{user}/wiki/` |
 | 산출 | `out/graph.html` · `graph.json` | `wiki/graphify-out/app-graph.html` · `graph.json` |
 | API | `GET /api/graph`, `POST /api/graph/query` | `GET /api/wiki/graph`, `POST /api/wiki/query` |
-| 갱신 | Settings → **Knowledge** → Sync (`POST /api/graph/rebuild`) | Settings → Wiki → **Sync** |
-| 보기 | Settings → Knowledge → **Graph** / 브랜드 클릭 | Settings → Wiki → **Graph** |
-| Agent MCP | **`graph memory`** → `recall_graph_memory` | **`wiki`** → `recall_wiki` |
+| 갱신 | Settings → **Conversation Map** → Sync (`POST /api/graph/rebuild`) | Settings → Wiki → **Sync** |
+| 보기 | Settings → Conversation Map → **Graph** / 브랜드 클릭 | Settings → Wiki → **Graph** |
+| Agent MCP | **`conversation-map`** → `recall_conversation_map` | **`wiki`** → `recall_wiki` |
 
 
 ### Graphify T-Box의 실제 엣지 타입 전체 목록
@@ -263,7 +263,7 @@ uses        (INFERRED)             DigestAuth --uses--> Response
 
 ### Graph 활용
 
-Knowledge Graph·Wiki Graph 모두 `graph.json`을 **vis-network** HTML로 publish합니다. 같은 그래프 데이터를 `patterns.py`가 세 가지 UI 패턴으로 렌더합니다. Knowledge Graph는 사용자 `settings.json`의 `graph_pattern`, Wiki Graph는 `graphify-out/.wiki_graph_pattern`에 저장됩니다. 패턴 전환 시 **재추출 없이 HTML만** 다시 생성합니다.
+Conversation Map·Wiki Graph 모두 `graph.json`을 **vis-network** HTML로 publish합니다. 같은 그래프 데이터를 `patterns.py`가 세 가지 UI 패턴으로 렌더합니다. Conversation Map은 사용자 `settings.json`의 `graph_pattern`, Wiki Graph는 `graphify-out/.wiki_graph_pattern`에 저장됩니다. 패턴 전환 시 **재추출 없이 HTML만** 다시 생성합니다.
 
 
 ```text
@@ -277,7 +277,7 @@ Sidebar "LLM Wiki (user)" 클릭
 | `GET /api/graph` | 사용자 그래프 HTML 인라인 표시 |
 | `GET /api/graph/status` | 존재 여부 · job 상태 · enabled |
 | `POST /api/graph/rebuild` | 백그라운드 파이프라인 enqueue |
-| `POST /api/graph/query` | Knowledge Graph 문서검색 (BFS/DFS + excerpt) |
+| `POST /api/graph/query` | Conversation Map 문서검색 (BFS/DFS + excerpt) |
 | `GET /api/wiki/graph` | Wiki Graph HTML |
 | `POST /api/wiki/query` | Wiki Graph 문서검색 (동일 엔진) |
 
@@ -365,7 +365,7 @@ Holistic view의 graph 화면입니다.
 
 ---
 
-## Knowledge Graph
+## Conversation Map
 
 **채팅 대화**에서 엔티티·관계를 뽑아, 사이드바 브랜드 클릭 시 모달로 보는 그래프입니다. Cursor `/graphify` Skill에만 의존하지 않고, [`graph/`](./graph/) 단독 파이프라인이 **tasks.db → corpus → graph.json → HTML**을 만듭니다. 오케스트레이터는 [run_pipeline.py](./graph/run_pipeline.py)입니다.
 
@@ -428,7 +428,7 @@ tasks.db
 
 ## Wiki Graph
 
-Settings → Wiki → **Sync** (`wiki_jobs.py` 백그라운드) 할 경우에 Wiki 그래프를 생성합니다. 시각화 패턴·문서검색은 아래 [Graph](#graph)를 참고하세요. 채팅 Agent에서 Wiki 코퍼스를 검색하려면 Settings → MCP에서 **`wiki`** 를 켭니다. 도구 `recall_wiki`는 `POST /api/wiki/query`와 같은 `query_user_graph()` 경로를 사용합니다. 자세한 내용은 [Wiki 검색 — Agent MCP](#agent-mcp-graph-memory--wiki)를 보세요.
+Settings → Wiki → **Sync** (`wiki_jobs.py` 백그라운드) 할 경우에 Wiki 그래프를 생성합니다. 시각화 패턴·문서검색은 아래 [Graph](#graph)를 참고하세요. 채팅 Agent에서 Wiki 코퍼스를 검색하려면 Settings → MCP에서 **`wiki`** 를 켭니다. 도구 `recall_wiki`는 `POST /api/wiki/query`와 같은 `query_user_graph()` 경로를 사용합니다. 자세한 내용은 [Wiki 검색 — Agent MCP](#agent-mcp-conversation-map--wiki)를 보세요.
 
 
 ### 핵심 루프 (Core Loop)
@@ -648,7 +648,7 @@ detect → AST extract + semantic extract (병렬 가능)
   → build_from_json → cluster → graph.json / GRAPH_REPORT.md / HTML
 ```
 
-- **Wiki Sync / Knowledge Graph 파이프라인:** Cursor `/graphify` Skill 대신 LiteLLM(또는 Bedrock)이 `EXTRACT_SYSTEM` 프롬프트로 청크별 JSON을 뽑습니다. chunk 크기는 Skill(20–25)보다 작은 **8**입니다.
+- **Wiki Sync / Conversation Map 파이프라인:** Cursor `/graphify` Skill 대신 LiteLLM(또는 Bedrock)이 `EXTRACT_SYSTEM` 프롬프트로 청크별 JSON을 뽑습니다. chunk 크기는 Skill(20–25)보다 작은 **8**입니다.
 - **Cursor `/graphify` Skill:** 동일 스키마의 서브에이전트 프롬프트를 청크마다 병렬 디스패치합니다. (이미지 vision·영상 Whisper는 Skill/CLI만)
 
 #### 시맨틱 추출 프롬프트
@@ -723,7 +723,7 @@ def extract_chunk(files, *, corpus_root, chunk_num, total_chunks, deep=False, mo
 | 방식 | 예시 |
 |------|------|
 | 앱 Wiki Sync | Settings → Wiki → **Sync** (`sync_wiki.py`) |
-| Knowledge Graph 파이프라인 | `cd graph && python run_pipeline.py` / `run_extract.py` |
+| Conversation Map 파이프라인 | `cd graph && python run_pipeline.py` / `run_extract.py` |
 | Cursor Skill | `/graphify <path>` · 증분 `/graphify <path> --update` · 깊은 추론 `--mode deep` |
 
 증분 시 SHA256 **cache**로 변경 파일만 재추출합니다. 코드만 바뀌면 AST만 돌리고 시맨틱 LLM은 건너뜁니다.
@@ -734,7 +734,7 @@ def extract_chunk(files, *, corpus_root, chunk_num, total_chunks, deep=False, mo
 
 채팅에서 graphify **Skill**이 활성화된 경우, 에이전트에게 `/graphify …` 형태의 요청으로 그래프를 질의할 수 있습니다. (폴더 추출·CLI와 동일한 개념의 query / path / explain)
 
-앱 Knowledge Graph HTML의 **문서검색**과는 UI가 다릅니다. 앱 내 검색은 [Wiki 검색](#wiki-검색)을 보세요.
+앱 Conversation Map HTML의 **문서검색**과는 UI가 다릅니다. 앱 내 검색은 [Wiki 검색](#wiki-검색)을 보세요.
 
 ### 1️⃣ `/graphify query` - 질문으로 검색
 
@@ -805,7 +805,7 @@ brew install --cask libreoffice
 
 ## Wiki 검색
 
-그래프 HTML의 **Wiki 검색**은 좌상단 `Search entities...` 입력에서 Enter로 실행됩니다. 질문 → 관련 노드 탐색 → **소스 파일 본문 excerpt**까지 같은 카드에 보여 줍니다. Knowledge Graph는 `POST /api/graph/query`, Wiki Graph는 `POST /api/wiki/query`이며 둘 다 [graph_query.py](./application/graph_query.py)의 `query_user_graph()`를 사용합니다. 기본은 `graph.json` + 원문 파일이며, 시작 노드 선정에 **임베딩 hybrid**를 씁니다(벡터 DB 불필요 — `node_embeddings.json` 사이드카).
+그래프 HTML의 **Wiki 검색**은 좌상단 `Search entities...` 입력에서 Enter로 실행됩니다. 질문 → 관련 노드 탐색 → **소스 파일 본문 excerpt**까지 같은 카드에 보여 줍니다. Conversation Map은 `POST /api/graph/query`, Wiki Graph는 `POST /api/wiki/query`이며 둘 다 [graph_query.py](./application/graph_query.py)의 `query_user_graph()`를 사용합니다. 기본은 `graph.json` + 원문 파일이며, 시작 노드 선정에 **임베딩 hybrid**를 씁니다(벡터 DB 불필요 — `node_embeddings.json` 사이드카).
 
 1. **UI** — 세 패턴 HTML에 [ask_panel.py](./graph/lib/ask_panel.py)의 CSS/HTML/JS가 주입됩니다. 좌상단 검색 Enter → Knowledge는 `POST /api/graph/query`, Wiki는 `POST /api/wiki/query` (`credentials: same-origin`). 검색 시 범례는 자동으로 숨겨집니다.
 2. **API** — [routes_graph.py](./application/api/routes_graph.py) / [routes_wiki.py](./application/api/routes_wiki.py)가 세션 사용자 `graph.json` 경로를 정한 뒤 `query_user_graph()`를 호출합니다.
@@ -873,13 +873,13 @@ CLI `/graphify query`와 같은 BFS/DFS·budget 개념을 앱 문서검색이 �
 
 
 
-### Agent MCP (graph memory · wiki)
+### Agent MCP (conversation-map · wiki)
 
 그래프 HTML의 **문서검색**과 같은 엔진(`query_user_graph`)을 채팅 Agent가 MCP 도구로도 호출할 수 있습니다. Settings → **MCP**에서 서버를 켠 뒤, Agent가 관련 질문에 도구를 사용합니다.
 
 | MCP (`mcp.list`) | 도구 | 대상 그래프 | 동일 HTTP API | 구현 |
 |------------------|------|-------------|---------------|------|
-| **`graph memory`** | `recall_graph_memory(question, mode?, budget?)` | Knowledge Graph (`{user}/graph/out/graph.json`) | `POST /api/graph/query` | `mcp_server_graph_memory.py` → `mcp_graph_memory.py` |
+| **`conversation-map`** | `recall_conversation_map(question, mode?, budget?)` | Conversation Map (`{user}/graph/out/graph.json`) | `POST /api/graph/query` | `mcp_server_conversation_map.py` → `mcp_conversation_map.py` |
 | **`wiki`** | `recall_wiki(question, mode?, budget?)` | Wiki Graph (`{user}/wiki/graphify-out/graph.json`) | `POST /api/wiki/query` | `mcp_server_wiki.py` → `mcp_wiki.py` |
 
 공통 동작:
@@ -887,8 +887,8 @@ CLI `/graphify query`와 같은 BFS/DFS·budget 개념을 앱 문서검색이 �
 - `mode`: `"bfs"`(기본) 또는 `"dfs"`, `budget`: soft size(기본 2000)
 - 성공 시 `{"text": [{"type":"excerpt","source":"...","text":"...","related_topics":[...]}, ...]}` (최대 12 excerpt)
 - 사용자별 경로는 채팅 시 `AGENTCORE_USER_ID`로 MCP 프로세스에 주입 (`chat.py`)
-- Knowledge Graph가 Settings에서 Off이면 `graph memory`는 검색을 거부합니다. Wiki는 Sync로 `graph.json`이 생긴 뒤에만 검색됩니다
-- Knowledge Graph가 On이면 채팅 시 **`graph memory`는 자동 첨부**됩니다. **`wiki`는 MCP 목록에서 직접 선택**합니다
+- Conversation Map이 Settings에서 Off이면 `conversation-map`는 검색을 거부합니다. Wiki는 Sync로 `graph.json`이 생긴 뒤에만 검색됩니다
+- Conversation Map이 On이면 채팅 시 **`conversation-map`는 자동 첨부**됩니다. **`wiki`는 MCP 목록에서 직접 선택**합니다
 
 `wiki`에는 `recall_wiki` 외에 **`save_to_wiki(question, answer, sources)`** 도 있습니다. 에이전트가 `recall_wiki` 근거로 의미 있는 답을 만들면 **사용자 확인 없이 자동으로** `{user}/wiki/notes/{질문 hash}.md`에 저장합니다(같은 질문은 덮어씀). 저장 조건은 답변 200자 이상 · 근거 `sources` 있음 · "찾지 못했다"류가 아님이며, 맞지 않으면 `skipped`와 이유를 돌려줍니다. 다음 Sync(증분)가 노트를 그래프에 편입합니다. 합성한 내용이므로 인용은 원문 `source`로 하세요.
 
@@ -925,7 +925,7 @@ python run_extract.py --from-queue           # 또는 전체: run_extract.py
 python publish_out.py --user user01
 ```
 
-앱에서도 Settings로 Knowledge Graph를 켠 뒤 `POST /api/graph/rebuild`로 백그라운드 추출을 걸 수 있습니다 (`graph_jobs.py`, 쿨다운·지문 스킵 포함).
+앱에서도 Settings에서 Conversation Map을 켠 뒤 `POST /api/graph/rebuild`로 백그라운드 추출을 걸 수 있습니다 (`graph_jobs.py`, 쿨다운·지문 스킵 포함).
 
 **입력은 대화 turn 마크다운**입니다. 폴더·PDF 일괄 추출은 아래 [Wiki Graph](#wiki-graph)를 사용합니다. 시각화·문서검색 UI는 [Graph](#graph)를 참고하세요.
 
@@ -949,7 +949,7 @@ uvicorn application.server:app --host 0.0.0.0 --port 8501
 - 최초 접속 시 User ID를 입력하면 쿠키로 세션이 유지됩니다. 사이드바 브랜드는 **LLM Wiki (user)** 로 표시됩니다 (`projectName`: `llm-wiki`).
 - Agent는 AgentCore Runtime이 아니라 **로컬 LangGraph**로 동작합니다.
 - AgentCore Memory는 `projectName`에서 `-`→`_` 로 만든 이름(`llm_wiki`)을 씁니다. `application/config.json`의 `memory_id` / `agentcore_memory_role`은 installer가 채웁니다.
-- Knowledge Graph를 쓰려면 대화를 쌓은 뒤 Settings에서 기능을 켜고, 그래프가 없으면 rebuild/pipeline을 실행하세요.
+- Conversation Map을 쓰려면 대화를 쌓은 뒤 Settings에서 기능을 켜고, 그래프가 없으면 rebuild/pipeline을 실행하세요.
 - AWS 인프라(S3·IAM·Memory 등): `python installer.py` / 제거: `python uninstaller.py` (`project_name`=`llm-wiki`).
 
 프론트만 수정할 때:

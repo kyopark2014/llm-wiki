@@ -4,13 +4,13 @@
 
 **Andrej Karpathy**, co-founder of OpenAI and former AI lead at Tesla, proposed querying data locally with an LLM Wiki built from structured Markdown. The idea is to explore and synthesize a local corpus as a **knowledge graph** without requiring RAG or a vector database.
 
-**llm-wiki** turns that idea into a **web Agent + automatic Knowledge Graph**.
+**llm-wiki** turns that idea into a **web Agent + automatic Conversation Map**.
 
 | What this project does | Description |
 |------------------------|-------------|
 | Conversational Agent | Chat via FastAPI + React UI with a LangGraph ReAct Agent (Skills · MCP · Bedrock/LiteLLM) |
 | Knowledge accumulation | Persist chats, uploads, and `contents` docs as a turn corpus; extract entities and relations with an LLM |
-| Knowledge Graph | Per-user `graph.json` / `graph.html` — Force Atlas · Neo4j Explore · Holistic View |
+| Conversation Map | Per-user `graph.json` / `graph.html` — Force Atlas · Neo4j Explore · Holistic View |
 | Document search | Graph traversal (BFS/DFS) + source-body excerpts (no vector DB) |
 
 You can still use vector search (RAG) in parallel, but the default knowledge path is **markdown wiki · graph traversal**.
@@ -73,7 +73,7 @@ LangGraph (langgraph_agent) + MCP + Skills + Bedrock / LiteLLM
 ### Main user flows
 
 1. **Chat** — Create a Task, pick Skills/MCP, ask questions. Replies stream over SSE and land in `tasks.db`.
-2. **Open Knowledge Graph** — Click the sidebar brand **LLM Wiki (user)** → modal iframe loads `GET /api/graph` HTML.
+2. **Open Conversation Map** — Click the sidebar brand **LLM Wiki (user)** → modal iframe loads `GET /api/graph` HTML.
 3. **Switch pattern** — In the graph UI choose Force Atlas / Neo4j Explore / Holistic View → save `graph_pattern` in `settings.json` and re-render HTML only.
 4. **Document search** — In the graph **Document search** panel, ask in natural language → related nodes + corpus body excerpts.
 5. **Manual / incremental extract** — As chats accumulate, refresh corpus/graph via a background job or `graph/run_pipeline.py`.
@@ -88,7 +88,7 @@ llm-wiki/
 │   ├── graph_query.py / graph_jobs.py
 │   ├── api/routes_graph.py
 │   └── web/              # React SPA
-├── graph/                # Standalone Knowledge Graph pipeline
+├── graph/                # Standalone Conversation Map pipeline
 │   ├── run_pipeline.py
 │   ├── export_corpus.py / run_extract.py / publish_out.py
 │   └── lib/              # semantic, patterns, ask_panel, …
@@ -158,8 +158,8 @@ flowchart TB
 | Task Chat | Per-task session + SSE streaming (`chat.run_agent`). Pin, rename, delete |
 | Skill / MCP | Pick Skills · MCP in the sidebar (defaults e.g. graphify, websearch, web_fetch) |
 | File upload | Attach images · documents for the Agent |
-| Knowledge Graph | Brand click → `KnowledgeGraphModal` → `/api/graph` |
-| Settings | Knowledge Graph on/off, `graph_pattern`, and other user settings |
+| Conversation Map | Brand click → `KnowledgeGraphModal` → `/api/graph` |
+| Settings | Conversation Map on/off, `graph_pattern`, and other user settings |
 
 The Agent runs a ReAct loop with MCP tools and Skill instructions. Long chats use [Context Window Management](#context-window-management) so only the last N turns go to the LLM context.
 
@@ -210,7 +210,7 @@ detect() → extract() → build_graph() → cluster() → analyze() → report(
 This repo does not depend only on the Cursor `/graphify` skill. The standalone [`graph/`](./graph/) pipeline reads the Agent chat DB and builds **tasks.db → corpus → graph.json → HTML**. The orchestrator is [run_pipeline.py](./graph/run_pipeline.py).
 
 - **`/graphify …` in chat**: The Skill builds or queries a graph from folders such as `contents/` (see Execution Results screenshots).
-- **App Knowledge Graph**: Conversation turns are extracted automatically or manually into HTML you open from the sidebar, plus document search.
+- **App Conversation Map**: Conversation turns are extracted automatically or manually into HTML you open from the sidebar, plus document search.
 
 ```mermaid
 flowchart LR
@@ -264,7 +264,7 @@ python run_extract.py --from-queue           # or full: run_extract.py
 python publish_out.py --user user01
 ```
 
-From the app, enable Knowledge Graph in Settings and enqueue extraction with `POST /api/graph/rebuild` (`graph_jobs.py`, with cooldown and fingerprint skip).
+From the app, enable Conversation Map in Settings and enqueue extraction with `POST /api/graph/rebuild` (`graph_jobs.py`, with cooldown and fingerprint skip).
 
 For in-app visualization and document search, see [Graph](#graph) below.
 
@@ -380,7 +380,7 @@ Holistic View graph:
 
 With the graphify **Skill** enabled in chat, you can ask the agent `/graphify …` style requests (same query / path / explain ideas as folder extract · CLI).
 
-This is a different UI from **Document search** in the Knowledge Graph HTML. For the in-app panel, see [Document search](#document-search).
+This is a different UI from **Document search** in the Conversation Map HTML. For the in-app panel, see [Document search](#document-search).
 
 ### 1️⃣ `/graphify query` - Search by Question
 
@@ -653,7 +653,7 @@ Browser: [http://localhost:8501](http://localhost:8501)
 - On first visit, enter a User ID; the session is kept via cookie. The sidebar brand shows **LLM Wiki (user)** (`projectName`: `llm-wiki`).
 - The Agent runs as **local LangGraph**, not AgentCore Runtime.
 - AgentCore Memory uses the name derived from `projectName` with `-`→`_` (`llm_wiki`). `application/config.json` fields `memory_id` / `agentcore_memory_role` are filled by the installer.
-- For Knowledge Graph: accumulate chats, enable the feature in Settings, and run rebuild/pipeline if the graph is missing.
+- For Conversation Map: accumulate chats, enable the feature in Settings, and run rebuild/pipeline if the graph is missing.
 - AWS infra (S3 · IAM · Memory, etc.): `python installer.py` / tear down: `python uninstaller.py` (`project_name`=`llm-wiki`).
 
 Frontend-only development:
