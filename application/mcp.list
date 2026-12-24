@@ -2,7 +2,7 @@ use-aws
 websearch
 tavily
 knowledge base
-aws documentation
+aws-document
 trade info
 text_extraction
 filesystem
