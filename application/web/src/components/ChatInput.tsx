@@ -14,7 +14,7 @@ import {
   collectClipboardImages,
   useFileUpload,
 } from "../hooks/useFileUpload";
-import type { ToolEvent } from "../types";
+import type { ContextBreakdown, ToolEvent } from "../types";
 import { AgentActivityStrip } from "./AgentActivityStrip";
 
 interface QueuedMessage {
@@ -31,6 +31,8 @@ interface Props {
   streamEvents?: ToolEvent[];
   /** In-progress assistant text (shows “응답 작성 중” when tools are idle). */
   streamText?: string;
+  /** Latest per-request token breakdown for the running agent. */
+  context?: ContextBreakdown;
 
   queuedMessages?: QueuedMessage[];
   queuePaused?: boolean;
@@ -61,6 +63,7 @@ export function ChatInput({
   waiting = false,
   streamEvents = [],
   streamText = "",
+  context,
   queuedMessages = [],
   queuePaused = false,
   onRemoveQueued,
@@ -391,6 +394,7 @@ export function ChatInput({
         waiting={waiting}
         streamEvents={streamEvents}
         streamText={streamText}
+        context={context}
       />
       {uploadError && (
         <div className="chat-upload-error" role="alert">
