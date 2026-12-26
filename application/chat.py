@@ -15,6 +15,7 @@ import utils
 import bedrock_data_retention
 import langgraph_agent
 import file_ref_guard
+import identity_tool_interceptor
 import mcp_config
 import skill
 
@@ -131,6 +132,7 @@ def update(userId=None, modelName=None, debugMode=None, guardrailEnabled=None, l
         userId = None
 
     if userId is not None:
+        identity_tool_interceptor.set_current_user_id(userId)
         if userId != user_id:
             user_id = userId
             logger.info(f"user_id: {user_id}")
@@ -2065,13 +2067,13 @@ def append_tool_guidance_to_prompt(system_prompt: str, mcp_servers: list) -> str
 
     Add new guidance rules here as MCP servers are introduced.
     """
-    if not mcp_servers:
+    if not mcp_servers and not memory_enabled:
         return system_prompt
 
-    selected = {name.lower() for name in mcp_servers}
+    selected = {name.lower() for name in (mcp_servers or [])}
     extras: list[str] = []
 
-    if "memory" in selected:
+    if memory_enabled:
         extras.append(skill.MEMORY_RECALL_GUIDANCE)
 
     parallel_tools: list[str] = []
@@ -2114,7 +2116,12 @@ async def create_agent(
 
     # builtin tools
     tools = langgraph_agent.get_builtin_tools()
-    logger.info(f"builtin_tools count: {len(tools)}")
+    if memory_enabled:
+        # In-process tool (was a stdio MCP server with a slow cold start).
+        import memory_tool
+
+        tools = tools + [memory_tool.recall_memory]
+    logger.info(f"builtin_tools count: {len(tools)} (memory_enabled={memory_enabled})")
         
     # mcp
     mcp_json = mcp_config.load_selected_config(mcp_servers)
@@ -2125,7 +2132,6 @@ async def create_agent(
     # Pass current user_id to per-user MCP servers via process env
     # mcp_config registers the retrieve server as "kb_retriever"
     for server_name in (
-        "memory",
         "conversation-map",
         "wiki",
         "kb_retriever",
@@ -2201,6 +2207,7 @@ agent_config = None
 active_mcp_servers = []
 active_skills = []
 current_id = None
+_active_memory = None
 active_session_id = None
 _cached_tools = None
 _cached_system_prompt = None
@@ -2298,7 +2305,7 @@ async def _run_langgraph_agent_impl(
     human_message: HumanMessage | None = None,
 ):
     global app, agent_config, active_mcp_servers, active_skills, current_id, active_session_id
-    global _cached_tools, _cached_system_prompt, _compiled_checkpointer
+    global _cached_tools, _cached_system_prompt, _compiled_checkpointer, _active_memory
 
     artifacts = []
     references = []
@@ -2319,6 +2326,7 @@ async def _run_langgraph_agent_impl(
         and active_mcp_servers == mcp_servers
         and active_skills == skill_list
         and current_id == user_id
+        and _active_memory == memory_enabled
     )
     if cache_hit:
         if app is None or _compiled_checkpointer is not checkpointer:
@@ -2342,6 +2350,7 @@ async def _run_langgraph_agent_impl(
         active_mcp_servers = mcp_servers
         active_skills = skill_list
         current_id = user_id
+        _active_memory = memory_enabled
         active_session_id = session_id
         app, agent_config = await create_agent(
             mcp_servers, skill_list, runtime_session_id=session_id
